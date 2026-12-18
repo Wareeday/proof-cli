@@ -45,3 +45,24 @@ def test_dependencies_are_deduplicated(tmp_path):
     )
     deps = discover_dependencies(str(tmp_path))
     assert deps.count(("npm", "lodash", "4.17.15")) == 1
+
+
+def test_requirements_txt_parses_extras_and_environment_markers(tmp_path):
+    (tmp_path / "requirements.txt").write_text(
+        "\n".join(
+            [
+                "requests[security]==2.31.0",
+                "uvicorn[standard, websockets]==0.30.1 ; python_version >= '3.10'",
+                "urllib3==1.26.5; python_version < '3.12'",
+                "click==8.1.7 # inline comment",
+            ]
+        )
+        + "\n"
+    )
+    deps = discover_dependencies(str(tmp_path))
+    assert deps == [
+        ("PyPI", "requests", "2.31.0"),
+        ("PyPI", "uvicorn", "0.30.1"),
+        ("PyPI", "urllib3", "1.26.5"),
+        ("PyPI", "click", "8.1.7"),
+    ]

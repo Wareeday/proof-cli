@@ -24,7 +24,10 @@ def _parse_requirements_txt(path: Path) -> List[Tuple[str, str]]:
         line = line.strip()
         if not line or line.startswith("#") or line.startswith("-"):
             continue
-        match = re.match(r"^([A-Za-z0-9_.\-]+)\s*==\s*([A-Za-z0-9_.\-]+)", line)
+        match = re.match(
+            r"^([A-Za-z0-9_.\-]+)(?:\[[A-Za-z0-9_.,\-\s]+\])?\s*==\s*([A-Za-z0-9_.\-+!]+)(?:\s*(?:;|#).*)?$",
+            line,
+        )
         if match:
             packages.append((match.group(1), match.group(2)))
     return packages
