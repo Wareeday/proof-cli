@@ -29,10 +29,46 @@ SECRET_PATTERNS = [
     ),
     (
         "Hardcoded Password/Secret Assignment",
-        re.compile(r"""(?i)\b(password|passwd|secret|api_key|apikey|token)\s*[:=]\s*['"][^'"\s]{6,}['"]"""),
+        re.compile(r"""(?i)\b(password|passwd|secret|api_key|apikey|token)\s*[:=]\s*['"]([^'"\s]{6,})['"]"""),
         Severity.HIGH,
     ),
 ]
+
+_PLACEHOLDER_VALUES = frozenset({
+    "changeme",
+    "change-me",
+    "change_me",
+    "replace-me",
+    "replace_me",
+    "placeholder",
+    "your-key-here",
+    "your_key_here",
+    "your-api-key",
+    "your_api_key",
+    "your-token-here",
+    "your_token_here",
+    "your-secret-here",
+    "your_secret_here",
+    "example-token",
+    "example_token",
+    "example-key",
+    "example_key",
+    "example-secret",
+    "example_secret",
+    "dummy-token",
+    "dummy_token",
+    "dummy-secret",
+    "dummy_secret",
+})
+
+
+def _is_placeholder_secret(value: str) -> bool:
+    low = value.strip().lower()
+    if low in _PLACEHOLDER_VALUES:
+        return True
+    if low.startswith(("your-", "your_", "<your", "${")):
+        return True
+    return len(set(low)) == 1 and low[0] in ("x", "*", "0")
 
 
 def scan_secrets(parsed_diff: Dict[str, FileDiff]) -> List[Finding]:
@@ -42,7 +78,15 @@ def scan_secrets(parsed_diff: Dict[str, FileDiff]) -> List[Finding]:
     for path, file_diff in parsed_diff.items():
         for diff_line in file_diff.added_lines:
             for name, pattern, severity in SECRET_PATTERNS:
-                if pattern.search(diff_line.content):
+                match = pattern.search(diff_line.content)
+                if match:
+                    if (
+                        name == "Hardcoded Password/Secret Assignment"
+                        and match.lastindex
+                        and match.lastindex >= 2
+                        and _is_placeholder_secret(match.group(2))
+                    ):
+                        continue
                     counter += 1
                     findings.append(
                         Finding(
